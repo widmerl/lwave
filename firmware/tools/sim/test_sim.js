@@ -18,6 +18,7 @@ const pots = new Array(30).fill(0);
 pots[4] = 0.0; pots[5] = 0.47; pots[6] = 1.0; pots[7] = 0.4;  // ADSR: 10 ms, 0.25 s, 100 %, 0.16 s
 pots[13] = 0.8; pots[16] = 0.5; pots[18] = 0.5; pots[20] = 0.5;  // filter freq, res, tune, pwm
 pots[22] = 0.9; pots[25] = 0.8;                                // volume, saw
+pots[3] = 0.66;                                                // Velocity: speed sets the volume
 pots.forEach((v, i) => core.handle({ t: 'pot', i, v }));
 [5, 7, 3, 5].forEach((p, i) => core.handle({ t: 'sw', i, p }));  // pitch, sine, octave 4, LP12
 
@@ -85,9 +86,9 @@ core.line('set detune_copies 1');
 check(core.formatPot(DETUNE, 0.6) === 'chorus 60 %', `detune label, chorus (${core.formatPot(DETUNE, 0.6)})`);
 core.line('defaults');
 
-// Velocity knob at 100 %: a slow press swells with the key.
+// Velocity knob at 0 % (swell): a slow press swells with the key.
 core.handle({ t: 'key', k: d5, down: false });
-core.handle({ t: 'pot', i: 3, v: 1.0 });
+core.handle({ t: 'pot', i: 3, v: 0.0 });
 peakOf(2.0);
 const sk = 10;  // B4
 core.handle({ t: 'key', k: sk, down: true, ms: 1500 });
@@ -111,7 +112,7 @@ core.handle({ t: 'key', k: sk, down: false }); peakOf(2.0);
 check(slowSwell < 0.06 * quickSwell && quickSwell > 0.02,
   `Attack knob limits the swell (${quickSwell.toFixed(4)} at 10 ms, ${slowSwell.toFixed(4)} at 10 s)`);
 core.handle({ t: 'pot', i: ATTACK, v: 0.5 });
-core.handle({ t: 'pot', i: 3, v: 0.5 });
+core.handle({ t: 'pot', i: 3, v: 0.66 });
 
 console.log(failures ? `\n${failures} FAILED` : '\nall passed');
 process.exit(failures ? 1 : 0);

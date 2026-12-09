@@ -166,7 +166,7 @@ kbd { font: 11px var(--font-mono); border: 1px solid var(--line); border-bottom-
         <div class="field"><label for="slow">Slow press</label><input type="range" id="slow" min="0" max="3" step="0.05" value="0"><output id="slow-out"></output></div>
         <div class="field"><label for="battery">Battery</label><input type="range" id="battery" min="3.0" max="4.2" step="0.01" value="3.9"><output id="battery-out"></output></div>
         <label class="check"><input type="checkbox" id="lineout"> Line-out cable plugged in</label>
-        <p class="hint" style="margin-top:10px">Computer keys play rows B–E: <kbd>2</kbd>–<kbd>9</kbd>, <kbd>Q</kbd>–<kbd>O</kbd>, <kbd>A</kbd>–<kbd>K</kbd>, <kbd>Z</kbd>–<kbd>M</kbd>. Hold <kbd>Shift</kbd> to strike softly. <b>Slow press</b> makes keys travel down and back up over that time, to try the Velocity knob above 66 %. Drag dials and sliders up or down (with <kbd>Shift</kbd> for fine steps); double-click resets. Click a switch to step it.</p>
+        <p class="hint" style="margin-top:10px">Computer keys play rows B–E: <kbd>2</kbd>–<kbd>9</kbd>, <kbd>Q</kbd>–<kbd>O</kbd>, <kbd>A</kbd>–<kbd>K</kbd>, <kbd>Z</kbd>–<kbd>M</kbd>. Hold <kbd>Shift</kbd> to strike softly. <b>Slow press</b> makes keys travel down and back up over that time, to try the Velocity knob's swell zone (below 30 %). Drag dials and sliders up or down (with <kbd>Shift</kbd> for fine steps); double-click resets. Click a switch to step it.</p>
         <div class="cmdrow"><button class="btn" id="midi" type="button">Use MIDI keyboard</button><button class="btn" id="reset" type="button">Reset panel</button></div>
       </section>
       <section class="card" id="monbox" hidden aria-labelledby="h-mon">
@@ -196,7 +196,7 @@ const POTS = [
   { name: 'LFO frequency', ref: 'RR20', num: 3, x: 812, y: 98, sec: 'lfo', unit: 's', src: 'U105 · ch 15 · pin 41', def: 0.667 },
   { name: 'LFO delay', ref: 'RR21', num: 4, x: 927, y: 98, sec: 'lfo', unit: 's', src: 'U105 · ch 14 · pin 41', def: 0 },
   { name: 'LFO strength', ref: 'RR22', num: 5, x: 1042, y: 98, sec: 'lfo', unit: '%', src: 'U105 · ch 13 · pin 41', def: 0 },
-  { name: 'Velocity', ref: 'RR31', num: 6, x: 1202, y: 98, sec: 'env', unit: '%', src: 'U105 · ch 12 · pin 41', def: 0.5 },
+  { name: 'Velocity', ref: 'RR31', num: 6, x: 1202, y: 98, sec: 'env', unit: '%', src: 'U105 · ch 12 · pin 41', def: 0.66 },
   { name: 'Attack', ref: 'RR23', num: 7, x: 1317, y: 98, sec: 'env', unit: 's', src: 'U105 · ch 11 · pin 41', def: 0 },
   { name: 'Decay', ref: 'RR24', num: 8, x: 1432, y: 98, sec: 'env', unit: 's', src: 'U105 · ch 10 · pin 41', def: 0.466 },
   { name: 'Sustain', ref: 'RR25', num: 9, x: 1547, y: 98, sec: 'env', unit: '%', src: 'U105 · ch 9 · pin 41', def: 0.7 },

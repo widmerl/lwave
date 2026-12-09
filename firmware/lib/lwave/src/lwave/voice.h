@@ -8,11 +8,18 @@
 
 namespace lw {
 
-/// What the Velocity knob (0..1) gives strike speed and key depth, blended
-/// smoothly between four points: 0 % speed sets the volume, the Attack knob the
-/// attack; 33 % speed also scales the attack time; 66 % speed only scales the
-/// attack time; 100 % key depth is the volume, rising no faster than 0 to full
-/// in the Attack knob's time.
+/// Velocity knob zones, counter-clockwise to clockwise (fractions of the knob travel).
+/// 0 .. kVelSwellEnd: swell. At 0 key depth is the volume; the swell fades out
+///   towards normal play at kVelSwellEnd.
+/// kVelSwellEnd .. kVelOffEnd: off. Strike speed and swell have no effect.
+/// kVelOffEnd .. kVelLevelEnd: strike speed sets the volume, fading in.
+/// kVelLevelEnd .. 1: strike speed also sets the attack time, fading in; its
+///   effect on the volume stays full.
+constexpr float kVelSwellEnd = 0.30f;
+constexpr float kVelOffEnd = 0.36f;   ///< End of the off zone (see kVelSwellEnd).
+constexpr float kVelLevelEnd = 0.66f; ///< Where speed's effect on the volume is full (see kVelSwellEnd).
+
+/// What the Velocity knob (0..1) gives strike speed and key depth (zones at kVelSwellEnd).
 struct VelocityKnobWeights {
   float speedToLevel;   ///< 1 = strike speed sets the volume (vel_range_db), 0 = no effect.
   float speedToAttack;  ///< 1 = strike speed scales the attack time by vel_attack_span^±1.
@@ -77,7 +84,7 @@ class Voice {
   void begin(uint8_t key, float note, float velocity, float depth, uint32_t age, const Switches& sw);
   /// Level factor from key depth for the current knob and settings (before smoothing).
   float depthLevel(const EngineParams& p) const;
-  /// Depth-driven level 0..1 the key asks for (Velocity knob 100 %), before the Attack limit.
+  /// Depth-driven level 0..1 the key asks for (Velocity knob swell zone), before the Attack limit.
   float swellTarget(const EngineParams& p) const;
 
   bool active_ = false, released_ = false, fading_ = false, hasPending_ = false;

@@ -512,21 +512,20 @@ TEST(delay_and_reverb_full_mix_is_equal_level) {
   CHECK_NEAR(r.process(1.0f), 0.7071, 2e-3);  // dry part of the first sample
 }
 
-TEST(velocity_knob_weights_at_the_four_points) {
-  VelocityKnobWeights w = velocityKnobWeights(0.0f);
-  CHECK(w.speedToLevel == 1.0f && w.speedToAttack == 0.0f && w.depthIsLevel == 0.0f);
-  w = velocityKnobWeights(1.0f / 3.0f);
-  CHECK_NEAR(w.speedToLevel, 1.0, 1e-5);
-  CHECK_NEAR(w.speedToAttack, 1.0, 1e-5);
-  CHECK_NEAR(w.depthIsLevel, 0.0, 1e-5);
-  w = velocityKnobWeights(2.0f / 3.0f);
-  CHECK_NEAR(w.speedToLevel, 0.0, 1e-5);
-  CHECK_NEAR(w.speedToAttack, 1.0, 1e-5);
-  CHECK_NEAR(w.depthIsLevel, 0.0, 1e-5);
-  w = velocityKnobWeights(1.0f);
-  CHECK(w.speedToLevel == 0.0f && w.depthIsLevel == 1.0f);
-  w = velocityKnobWeights(0.5f);  // between: halfway
-  CHECK_NEAR(w.speedToLevel, 0.5, 1e-5);
+TEST(velocity_knob_weights_by_zone) {
+  auto near = [](VelocityKnobWeights w, float depth, float level, float attack) {
+    return fabsf(w.depthIsLevel - depth) < 1e-4f && fabsf(w.speedToLevel - level) < 1e-4f &&
+           fabsf(w.speedToAttack - attack) < 1e-4f;
+  };
+  CHECK(near(velocityKnobWeights(0.0f), 1.0f, 0.0f, 0.0f));   // full swell
+  CHECK(near(velocityKnobWeights(0.15f), 0.5f, 0.0f, 0.0f));  // swell half faded out
+  CHECK(near(velocityKnobWeights(0.30f), 0.0f, 0.0f, 0.0f));  // off zone 30 .. 36 %
+  CHECK(near(velocityKnobWeights(0.33f), 0.0f, 0.0f, 0.0f));
+  CHECK(near(velocityKnobWeights(0.36f), 0.0f, 0.0f, 0.0f));
+  CHECK(near(velocityKnobWeights(0.51f), 0.0f, 0.5f, 0.0f));  // speed -> volume half faded in
+  CHECK(near(velocityKnobWeights(0.66f), 0.0f, 1.0f, 0.0f));  // speed -> volume full
+  CHECK(near(velocityKnobWeights(0.83f), 0.0f, 1.0f, 0.5f));  // attack half faded in, volume stays full
+  CHECK(near(velocityKnobWeights(1.0f), 0.0f, 1.0f, 1.0f));
 }
 
 namespace {
@@ -548,35 +547,39 @@ float knobPeak(float knob, float vel, float attack = 0.0f) {
 }
 }  // namespace
 
-TEST(velocity_knob_speed_sets_volume_below_66_percent_only) {
-  CHECK_NEAR(gainToDb(knobPeak(0.0f, 0.0f) / knobPeak(0.0f, 1.0f)), -24.0, 0.5);
-  CHECK_NEAR(gainToDb(knobPeak(0.5f, 0.0f) / knobPeak(0.5f, 1.0f)), -12.0, 0.5);  // halfway
-  CHECK_NEAR(gainToDb(knobPeak(0.667f, 0.0f) / knobPeak(0.667f, 1.0f)), 0.0, 0.3);
+TEST(velocity_knob_speed_sets_volume_from_36_percent) {
+  CHECK_NEAR(gainToDb(knobPeak(0.33f, 0.0f) / knobPeak(0.33f, 1.0f)), 0.0, 0.3);    // off
+  CHECK_NEAR(gainToDb(knobPeak(0.51f, 0.0f) / knobPeak(0.51f, 1.0f)), -12.0, 0.5);  // halfway in
+  CHECK_NEAR(gainToDb(knobPeak(0.66f, 0.0f) / knobPeak(0.66f, 1.0f)), -24.0, 0.5);  // full
+  CHECK_NEAR(gainToDb(knobPeak(1.0f, 0.0f) / knobPeak(1.0f, 1.0f)), -24.0, 0.5);  // stays full
 }
 
-TEST(velocity_knob_speed_scales_attack_from_33_percent) {
-  // Attack knob 0.1 s; at 33 % the softest strike gets x5 (0.5 s), the hardest /5 (20 ms).
-  for (int pass = 0; pass < 2; ++pass) {
+TEST(velocity_knob_speed_scales_attack_from_66_percent) {
+  // Attack knob 0.1 s; at 100 % the softest strike gets x5 (0.5 s), the hardest /5 (20 ms).
+  auto envAfter50ms = [](float knob, float vel) {
     Rig r;
     basePatch(r.p());
     r.p().levelSine = 1.0f;
     r.p().attack = 0.1f;
-    r.p().velocityKnob = 1.0f / 3.0f;
+    r.p().velocityKnob = knob;
     r.publish();
-    r.on(0, 69.0f, pass ? 1.0f : 0.0f);
+    r.on(0, 69.0f, vel);
     r.run(0.05f);
-    float env = r.e.voice(0).envLevel();
-    if (pass) CHECK(env > 0.99f);       // hard: done after 25 ms
-    else CHECK(env < 0.35f);            // soft: 50 ms into a 0.4 s attack
-  }
+    return r.e.voice(0).envLevel();
+  };
+  CHECK(envAfter50ms(1.0f, 1.0f) > 0.99f);  // hard: done after 20 ms
+  CHECK(envAfter50ms(1.0f, 0.0f) < 0.35f);  // soft: 50 ms into a 0.5 s attack
+  // Up to 66 % strike speed leaves the attack alone.
+  CHECK_NEAR(envAfter50ms(0.66f, 0.0f), envAfter50ms(0.66f, 1.0f), 1e-5);
+  CHECK_NEAR(envAfter50ms(0.33f, 0.0f), envAfter50ms(0.33f, 1.0f), 1e-5);
 }
 
-TEST(velocity_knob_100_percent_key_depth_is_the_volume) {
+TEST(velocity_knob_0_percent_key_depth_is_the_volume) {
   Rig r;
   EngineParams base;
   basePatch(base);
   base.levelSine = 1.0f;
-  base.velocityKnob = 1.0f;
+  base.velocityKnob = 0.0f;
   base.attack = 0.01f;  // fastest: the Attack knob's rise limit never holds the swell back here
   base.sustain = 0.5f;
   base.decay = 0.1f;
@@ -621,12 +624,50 @@ TEST(velocity_knob_100_percent_key_depth_is_the_volume) {
   CHECK_NEAR(gainToDb(half / full), gainToDb(0.25f), 0.5);
 }
 
-TEST(velocity_knob_100_percent_attack_limits_the_swell) {
+TEST(velocity_knob_swell_fades_to_normal_play_at_30_percent) {
+  // Key held at 65 % travel, note-on point 30 %: full swell gives (0.5)^2 = 0.25 of
+  // the level at the bottom, normal play (depth_mode 1) 0.65, halfway (15 %) the mean.
+  auto ratio = [](float knob) {
+    Rig r;
+    EngineParams base;
+    basePatch(base);
+    base.levelSine = 1.0f;
+    base.velocityKnob = knob;
+    base.depthMode = 1;  // the default setting: key depth scales the level in normal play
+    base.attack = 0.01f;
+    base.sustain = 1.0f;
+    base.swellStart = 0.3f;
+    base.swellCurve = 2.0f;
+    auto setDepth = [&](float d) {
+      r.p() = base;
+      for (float& k : r.p().keyDepth) k = d;
+      r.publish();
+    };
+    auto peakFor = [&](float s) {
+      std::vector<float> x;
+      r.run(s, nullptr, &x);
+      float pk = 0;
+      for (size_t i = x.size() / 2; i < x.size(); ++i) pk = fmaxf(pk, fabsf(x[i]));
+      return pk;
+    };
+    setDepth(1.0f);
+    r.on(0, 69.0f, 1.0f, 1.0f);
+    const float full = peakFor(0.3f);
+    setDepth(0.65f);
+    r.run(0.05f);
+    return peakFor(0.1f) / full;
+  };
+  CHECK_NEAR(ratio(0.0f), 0.25, 0.02);
+  CHECK_NEAR(ratio(0.15f), 0.45, 0.02);
+  CHECK_NEAR(ratio(0.33f), 0.65, 0.02);
+}
+
+TEST(velocity_knob_0_percent_attack_limits_the_swell) {
   Rig r;
   EngineParams base;
   basePatch(base);
   base.levelSine = 1.0f;
-  base.velocityKnob = 1.0f;
+  base.velocityKnob = 0.0f;
   base.attack = 1.0f;  // 0 to full in no less than 1 s
   base.sustain = 0.5f;
   base.decay = 0.1f;

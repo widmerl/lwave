@@ -134,16 +134,16 @@ TEST(controller_plays_a_key) {
   CHECK(w.engine.activeVoices() == 0);
 }
 
-TEST(controller_velocity_100_percent_notes_start_at_10_percent) {
+TEST(controller_velocity_0_percent_notes_start_at_10_percent) {
   int key = keyIndexByName("D5");
   for (int pass = 0; pass < 2; ++pass) {
-    gVelocityRaw = pass ? 20 : 2048;  // 100 % / 50 %
+    gVelocityRaw = pass ? 4075 : 2048;  // 0 % (dials read high at their minimum) / 50 %
     World w(true);
     w.ctl.boot(frame(0));
     w.run(30);
     w.run(100, key, 1300);  // 15 % travel (rest 1000, bottom 3000)
     CHECK(w.engine.activeVoices() == (pass ? 1 : 0));
-    w.run(100, key, 1140);  // 7 %: still on at 100 % (note-off below 5 %)
+    w.run(100, key, 1140);  // 7 %: still on at 0 % (note-off below 5 %)
     CHECK(w.engine.activeVoices() == (pass ? 1 : 0));
     w.run(300, key, 1040);  // 2 %: released
     CHECK(w.engine.activeVoices() == 0);

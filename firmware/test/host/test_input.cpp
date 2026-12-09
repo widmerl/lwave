@@ -68,7 +68,7 @@ TEST(keys_velocity_mapping_ends) {
   CHECK_NEAR(mid, 0.5, 0.02);
 }
 
-TEST(keys_note_on_moves_to_swell_note_on_towards_velocity_100) {
+TEST(keys_note_on_moves_to_swell_note_on_towards_velocity_0) {
   Settings s;  // note-on 30 %, timing from 10 %, note-off 10 %, swell_note_on 10 %
   Settings k0 = keySettingsFor(s, 0.0f);
   CHECK_NEAR(k0.keyNoteOn, 0.30, 1e-6);
@@ -78,16 +78,16 @@ TEST(keys_note_on_moves_to_swell_note_on_towards_velocity_100) {
   CHECK_NEAR(kh.keyNoteOn, 0.20, 1e-6);
   CHECK_NEAR(kh.keyNoteOff, 0.10, 1e-6);
   CHECK_NEAR(kh.velSlowMs, 0.5f * s.velSlowMs, 1e-3);
-  Settings k1 = keySettingsFor(s, 1.0f);  // 100 %: note-on 10 %, note-off 5 %
+  Settings k1 = keySettingsFor(s, 1.0f);  // full swell (knob 0 %): note-on 10 %, note-off 5 %
   CHECK_NEAR(k1.keyNoteOn, 0.10, 1e-6);
   CHECK_NEAR(k1.keyNoteOff, 0.05, 1e-6);
   CHECK(k1.keyVelStart <= k1.keyNoteOn);
 
-  // A light press to 15 % plays at 100 %, but not at 0 %.
+  // A light press to 15 % plays in full swell, but not without it.
   CHECK(press(30.0f, 0.15f, 50, 10, k0).ons == 0);
   PressResult r = press(30.0f, 0.15f, 50, 10, k1);
   CHECK(r.ons == 1 && r.offs == 1);
-  // Halfway at 100 %: a key resting between 5 and 10 % neither starts nor ends a note.
+  // Full swell: a key resting between 5 and 10 % neither starts nor ends a note.
   CHECK(press(30.0f, 0.08f, 50, 10, k1).ons == 0);
   KeyProcessor kp;
   kp.reset();

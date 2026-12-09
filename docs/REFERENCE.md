@@ -115,20 +115,21 @@ One pass of `loop()`:
 
 Every 16 samples (control rate) the voice updates its LFO, pitch, pulse width, detune, the depth ramp and the filter coefficients. Cutoff = knob × 2^(tracking × (note − 60)/12 + filter_env_oct × envelope knob × ADSR + LFO octaves).
 
-**Envelope** (`Adsr`): the attack is an RC curve aimed at 1.3 and reaches 1 in the attack time. Decay and release are exponential and fall to −60 dB in their time. Releasing during the attack decays from the current level. With the Velocity knob above 66 % the decay waits at the peak until the key has arrived (it is 95 % down, or has not gone 2 % deeper for 50 ms) and the depth-driven level has caught up with the key.
+**Envelope** (`Adsr`): the attack is an RC curve aimed at 1.3 and reaches 1 in the attack time. Decay and release are exponential and fall to −60 dB in their time. Releasing during the attack decays from the current level. With the Velocity knob in its swell zone (below 30 %) the decay waits at the peak until the key has arrived (it is 95 % down, or has not gone 2 % deeper for 50 ms) and the depth-driven level has caught up with the key.
 
-**Velocity knob** (`velocityKnobWeights()`): it blends smoothly between four points. "Speed" is the strike speed (velocity, from the time between `key_vel_start` and `key_note_on`).
+**Velocity knob** (`velocityKnobWeights()`): four zones, counter-clockwise to clockwise (`kVelSwellEnd`, `kVelOffEnd`, `kVelLevelEnd` in voice.h). "Speed" is the strike speed (velocity, from the time between `key_vel_start` and `key_note_on`). Within a zone the effect fades in or out in a straight line.
 
-| Knob | Volume | Attack time |
-| --- | --- | --- |
-| 0 % | speed: the softest strike is `vel_range_db` (24 dB) quieter | the Attack knob |
-| 33 % | speed, as at 0 % | Attack knob × `vel_attack_span`^±1: the softest strike 5 × longer, the hardest ⅕ |
-| 66 % | not affected by speed | as at 33 % |
-| 100 % | key depth: silent at the note-on point (`swell_note_on`, 10 %), full at the bottom, as (travel past that point)^`swell_curve` (2) | the note rises with the key, but no faster than 0 to full in the Attack knob's time (Attack 1 s: a hard strike takes 1 s, a 2 s press follows the key); the decay starts once the key has arrived and the level has caught up |
+| Knob | Zone | Volume | Attack time |
+| --- | --- | --- | --- |
+| 0 % | full swell | key depth: silent at the note-on point (`swell_note_on`, 10 %), full at the bottom, as (travel past that point)^`swell_curve` (2) | the note rises with the key, but no faster than 0 to full in the Attack knob's time (Attack 1 s: a hard strike takes 1 s, a 2 s press follows the key); the decay starts once the key has arrived and the level has caught up |
+| 0 → 30 % | swell fading out | blend: (1 − w) × normal level + w × swell level, w going from 1 to 0 | the envelope attack is the Attack knob × (1 − w); the swell part still rises no faster than the Attack knob allows |
+| 30 → 36 % | off | not affected by speed | the Attack knob |
+| 36 → 66 % | speed → volume, fading in | the softest strike up to `vel_range_db` (24 dB) quieter, reached at 66 % | the Attack knob |
+| 66 → 100 % | speed → volume and attack, fading in | as at 66 % (stays full) | Attack knob × `vel_attack_span`^±1, reached at 100 %: the softest strike 5 × longer, the hardest ⅕ |
 
-Between the points the weights move in straight lines: speed's say over the volume fades out from 33 to 66 %; from 66 to 100 % the envelope attack fades out and key depth takes over, its rise limited by the Attack knob. At 100 % a slow press is a crescendo, a quick strike an attack as fast as the Attack knob allows; the level falls with the key at once (no limit), so lifting the key slowly fades the note out before it ends, and a quick lift leaves the normal release. After release the level no longer rises. The serial `p` view names the nearest point, e.g. `66 % (speed->attack)`. In the simulator, the Slow press slider makes keys go down and back up over a set time to try this.
+In the swell zone a slow press is a crescendo and a quick strike an attack as fast as the Attack knob allows. The level falls with the key at once (no limit), so lifting the key slowly fades the note out before it ends, and a quick lift leaves the normal release. After release the level no longer rises. The note-on point moves from `key_note_on` (30 %) at the end of the zone to `swell_note_on` (10 %) at 0 %. "Normal level" means the level of normal play: with `depth_mode` 1 that is the key depth, so the off zone gives the same level on every strike when the key goes fully down (`depth_mode` 0 makes it constant whatever the depth). The serial `p` view shows the zone and how far into it the knob is, e.g. `51 % (speed->volume 50 %)` or `33 % (off)`. In the simulator, the Slow press slider makes keys go down and back up over a set time to try the swell.
 
-**Key depth** (`depth_mode`): 1 (default) multiplies the note level by the key's depth (from 66 % on the Velocity knob this blends into the depth mapping above). 2 scales only the sustain level. 0 ignores depth. A key's depth is the highest travel within the last `depth_freeze_ms` (20 ms). A key on its way up therefore doesn't dip the level before the note ends, and the value frozen at release matches the level just before it. The voice glides to depth changes over about 4 ms.
+**Key depth** (`depth_mode`): 1 (default) multiplies the note level by the key's depth (below 30 % on the Velocity knob this blends into the swell above). 2 scales only the sustain level. 0 ignores depth. A key's depth is the highest travel within the last `depth_freeze_ms` (20 ms). A key on its way up therefore doesn't dip the level before the note ends, and the value frozen at release matches the level just before it. The voice glides to depth changes over about 4 ms.
 
 **LFO** (`Lfo`), shape from the waveform switch:
 
@@ -184,9 +185,9 @@ LFO depth at strength 100 % (rows in switch order, counter-clockwise first):
 | `key_note_on` | 30 % | Note starts; velocity from the time since the start crossing |
 | `key_note_off` | below 10 % | Note ends |
 | `vel_fast_ms` / `vel_slow_ms` | 1 ms / 75 ms | Times mapped to velocity 1 and 0 on a log scale |
-| `swell_note_on` | 10 % | Note starts with the Velocity knob at 100 % |
+| `swell_note_on` | 10 % | Note starts with the Velocity knob at 0 % (swell) |
 
-A key that turns back before 30 % plays nothing. With the Velocity knob above 66 % (`keySettingsFor()`) the note-on point moves from `key_note_on` towards `swell_note_on`, reaching it at 100 %; velocity timing starts no later than the note-on point, the note-off point stays at least 5 % below it (`kNoteOffGap`; 5 % at 100 %), and the velocity times shrink with the shorter timing distance so strike speeds still compare. The octave is read at note-on, so held notes keep their pitch when the octave switch moves.
+A key that turns back before 30 % plays nothing. With the Velocity knob in its swell zone, below 30 % (`keySettingsFor()`), the note-on point moves from `key_note_on` towards `swell_note_on`, reaching it at 0 %; velocity timing starts no later than the note-on point, the note-off point stays at least 5 % below it (`kNoteOffGap`; 5 % at 0 %), and the velocity times shrink with the shorter timing distance so strike speeds still compare. The octave is read at note-on, so held notes keep their pitch when the octave switch moves.
 
 **Pots** (`PotFilter`): calibrated position, one-pole smoothing (`pot_smooth_ms`), dead band (`pot_deadband`), and exact 0 and 1 at the ends. On the first PCB the 22 dials read high when turned fully counter-clockwise, so their position is inverted (`kPotReversed` in hw_map.cpp); the 8 sliders are not. Overdrive and Master tune have swapped places on the panel (December 2026; only the labels changed): Master tune is now panel position 22 (RR19, U104 channel 4) and Overdrive position 23 (RR29, U104 channel 7), set in `kPotSources`. Pot calibration is stored per control, so recalibrate once after this change. Curves are applied by `mapControls()` and pass through the three values printed on the panel:
 
@@ -377,9 +378,9 @@ Generated from the `///` comments in the headers. Every class, function and fiel
 | `vel_fast_ms` | 1.0 | 0.1 … 50.0 | travel time of the hardest strike (ms) |
 | `vel_slow_ms` | 75.0 | 1.0 … 500.0 | travel time of the softest strike (ms) |
 | `vel_range_db` | 24.0 | 0.0 … 60.0 | softest strike is this much quieter (dB) |
-| `vel_attack_span` | 5.0 | 1.0 … 16.0 | attack factor from strike speed (Velocity knob 33-66 %) |
-| `swell_curve` | 2.0 | 0.25 … 4.0 | Velocity knob 100 %: level = key travel ^ this |
-| `swell_note_on` | 0.10 | 0.03 … 0.95 | Velocity knob 100 %: travel where the note starts |
+| `vel_attack_span` | 5.0 | 1.0 … 16.0 | attack factor from strike speed (Velocity knob 66-100 %) |
+| `swell_curve` | 2.0 | 0.25 … 4.0 | Velocity knob 0 % (swell): level = key travel ^ this |
+| `swell_note_on` | 0.10 | 0.03 … 0.95 | Velocity knob 0 % (swell): travel where the note starts |
 | `depth_mode` | 1.0 | 0.0 … 2.0 | key depth: 0 off, 1 level, 2 sustain only |
 | `depth_freeze_ms` | 20.0 | 0.0 … 60.0 | key depth = highest travel in this window (ms) |
 | `voices` | 20.0 | 1.0 … kMaxVoices | polyphony in use |
@@ -581,7 +582,7 @@ What the control side sends to the sound engine: a parameter snapshot (engine un
     - `float lfoPeriod = 1.0f` — Seconds per cycle (or ramp time for one-shots).
     - `float lfoDelay = 0.05f` — Seconds: fade-in time (repeating) or start delay (one-shot).
     - `float lfoStrength = 0.0f` — 0..1.
-    - `float velocityKnob = 0.0f` — 0..1: what strike speed and key depth control (see velocityKnobWeights()).
+    - `float velocityKnob = 0.66f` — 0..1: what strike speed and key depth control (see velocityKnobWeights()); 0.66 = speed sets the volume only.
     - `float attack = 0.005f` — Seconds.
     - `float decay = 0.3f` — Seconds.
     - `float sustain = 0.8f` — 0..1.
@@ -699,7 +700,7 @@ Turning raw readings into notes, knob positions, switch positions and battery st
     - `float depth` — Travel at note-on, or the frozen depth for the release.
     - `float travelMs` — Measured start → note-on time (note-on only).
 - `constexpr float kNoteOffGap = 0.05f` — Smallest gap between the note-on and the note-off point (fraction of key travel), so a key resting near the note-on point does not flutter.
-- `float noteOnPoint(const Settings& s, float depthWeight)` — Key travel where notes start, for the Velocity knob's depth weight (velocityKnobWeights().depthIsLevel: 0 up to 66 %, 1 at 100 %): moves from key_note_on to swell_note_on as the weight rises.
+- `float noteOnPoint(const Settings& s, float depthWeight)` — Key travel where notes start, for the Velocity knob's depth weight (velocityKnobWeights().depthIsLevel: 1 at 0 %, 0 from 30 %): moves from key_note_on to swell_note_on as the weight rises.
 - `Settings keySettingsFor(const Settings& s, float depthWeight)` — The key settings to use for the Velocity knob's depth weight: note-on at noteOnPoint(), velocity timing starting no later than that, note-off at least kNoteOffGap below it, and vel_fast_ms / vel_slow_ms scaled with the shorter timing distance so strike speeds still compare. Weight 0 returns s unchanged.
 - **class `KeyProcessor`** — Note detection, velocity and depth for all keys.  Each key walks Idle → Timing (passed key_vel_start) → On (passed key_note_on) → Idle (fell below key_note_off). Velocity comes from the time between the two upward crossings, interpolated between samples. A key that turns back before key_note_on plays nothing. The controller passes keySettingsFor() as the settings, so the points follow the Velocity knob.
     - `void reset()` — Clears all key states.
@@ -777,9 +778,9 @@ Tunable settings. These are the values you are expected to experiment with on th
     - `float velFastMs = 1.0f` — Travel time (start → note-on) that counts as the hardest strike.
     - `float velSlowMs = 75.0f` — Travel time that counts as the softest strike.
     - `float velRangeDb = 24.0f` — How much quieter the softest strike is than the hardest.
-    - `float velAttackSpan = 5.0f` — Attack-time factor where the Velocity knob gives speed full say over the attack (33-66 %): softest ×span, hardest ÷span.
-    - `float swellCurve = 2.0f` — Velocity knob 100 %: level = (travel past the note-on point)^curve. 1 = linear, 2 = more even in loudness.
-    - `float swellNoteOn = 0.10f` — Velocity knob 100 %: travel where the note (silent at first) starts. From 66 to 100 % the note-on point moves here from key_note_on.
+    - `float velAttackSpan = 5.0f` — Attack-time factor at Velocity knob 100 % (fading in from 66 %): softest ×span, hardest ÷span.
+    - `float swellCurve = 2.0f` — Velocity knob 0 % (swell): level = (travel past the note-on point)^curve. 1 = linear, 2 = more even in loudness.
+    - `float swellNoteOn = 0.10f` — Velocity knob 0 % (swell): travel where the note (silent at first) starts. From 30 % down to 0 % the note-on point moves here from key_note_on.
     - `float depthMode = 1.0f` — Key depth: 0 = ignored, 1 = scales the note level, 2 = scales sustain only.
     - `float depthFreezeMs = 20.0f` — Key depth = highest travel within this window, so lifting a key does not dip the level; frozen at release.
     - `float voices = 20.0f` — Polyphony in use (1 .. kMaxVoices). Lower it if the cpu figure in the stats view gets high.
@@ -849,7 +850,10 @@ The byte layout saved in EEPROM: calibration + settings, with a magic number, ve
 
 One synth voice: oscillators, mix, filter, envelope, LFO.
 
-- **struct `VelocityKnobWeights`** — What the Velocity knob (0..1) gives strike speed and key depth, blended smoothly between four points: 0 % speed sets the volume, the Attack knob the attack; 33 % speed also scales the attack time; 66 % speed only scales the attack time; 100 % key depth is the volume, rising no faster than 0 to full in the Attack knob's time.
+- `constexpr float kVelSwellEnd = 0.30f` — Velocity knob zones, counter-clockwise to clockwise (fractions of the knob travel). 0 .. kVelSwellEnd: swell. At 0 key depth is the volume; the swell fades out towards normal play at kVelSwellEnd. kVelSwellEnd .. kVelOffEnd: off. Strike speed and swell have no effect. kVelOffEnd .. kVelLevelEnd: strike speed sets the volume, fading in. kVelLevelEnd .. 1: strike speed also sets the attack time, fading in; its effect on the volume stays full.
+- `constexpr float kVelOffEnd = 0.36f` — End of the off zone (see kVelSwellEnd).
+- `constexpr float kVelLevelEnd = 0.66f` — Where speed's effect on the volume is full (see kVelSwellEnd).
+- **struct `VelocityKnobWeights`** — What the Velocity knob (0..1) gives strike speed and key depth (zones at kVelSwellEnd).
     - `float speedToLevel` — 1 = strike speed sets the volume (vel_range_db), 0 = no effect.
     - `float speedToAttack` — 1 = strike speed scales the attack time by vel_attack_span^±1.
     - `float depthIsLevel` — 1 = key depth is the volume from the note-on point; the Attack knob only limits how fast it rises.
@@ -877,7 +881,7 @@ One synth voice: oscillators, mix, filter, envelope, LFO.
     - `static constexpr float kMaxLfoGain = 4.0f` — Largest volume gain the LFO can apply (+12 dB).
     - `static constexpr float kMaxLfoDetune = 4.0f` — Largest detune the LFO can reach, as a multiple of the full-knob spread.
     - `float depthLevel(const EngineParams& p) const` — Level factor from key depth for the current knob and settings (before smoothing).
-    - `float swellTarget(const EngineParams& p) const` — Depth-driven level 0..1 the key asks for (Velocity knob 100 %), before the Attack limit.
+    - `float swellTarget(const EngineParams& p) const` — Depth-driven level 0..1 the key asks for (Velocity knob swell zone), before the Attack limit.
 
 ### DSP building blocks (lib/lwave/src/lwave/dsp)
 

@@ -74,10 +74,14 @@ void formatPotValue(const EngineParams& e, Pot pot, char* buf, int size) {
       break;
     case Pot::FilterRes: snprintf(buf, (size_t)size, "Q %.2f", v); break;
     case Pot::Velocity: {
-      // Nearest of the four points (the knob blends smoothly between them).
-      static const char* const kModes[4] = {"speed->volume", "speed->volume+attack", "speed->attack", "depth->volume"};
-      int m = (int)(v * 3.0f + 0.5f);
-      snprintf(buf, (size_t)size, "%.0f %% (%s)", v * 100.0f, kModes[m < 0 ? 0 : (m > 3 ? 3 : m)]);
+      // The zone and how far into it the knob is.
+      const VelocityKnobWeights w = velocityKnobWeights(v);
+      if (w.depthIsLevel > 0.0f) snprintf(buf, (size_t)size, "%.0f %% (swell %.0f %%)", v * 100.0f, w.depthIsLevel * 100.0f);
+      else if (w.speedToAttack > 0.0f)
+        snprintf(buf, (size_t)size, "%.0f %% (speed->vol+attack %.0f %%)", v * 100.0f, w.speedToAttack * 100.0f);
+      else if (w.speedToLevel > 0.0f)
+        snprintf(buf, (size_t)size, "%.0f %% (speed->volume %.0f %%)", v * 100.0f, w.speedToLevel * 100.0f);
+      else snprintf(buf, (size_t)size, "%.0f %% (off)", v * 100.0f);
       break;
     }
     case Pot::Tune: snprintf(buf, (size_t)size, "%+.1f c", v); break;

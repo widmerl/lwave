@@ -174,7 +174,7 @@ void Controller::updateCpuGuard(uint32_t t) {
 
 void Controller::processKeys(const ScanFrame& f) {
   int octave = octaveShiftSemitones(panel_.sw[static_cast<int>(Switch::Octave)]);
-  // Towards Velocity knob 100 % notes start earlier (swell_note_on).
+  // Towards Velocity knob 0 % (swell) notes start earlier (swell_note_on).
   const float depthW = velocityKnobWeights(panel_.pot[static_cast<int>(Pot::Velocity)]).depthIsLevel;
   const Settings ks = keySettingsFor(settings_, depthW);
   for (int k = 0; k < kNumKeys; ++k) {

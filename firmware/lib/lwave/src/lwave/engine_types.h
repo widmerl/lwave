@@ -18,7 +18,7 @@ struct EngineParams {
   float lfoDelay = 0.05f;            ///< Seconds: fade-in time (repeating) or start delay (one-shot).
   float lfoStrength = 0.0f;          ///< 0..1.
   // Envelope and velocity
-  float velocityKnob = 0.0f;         ///< 0..1: what strike speed and key depth control (see velocityKnobWeights()).
+  float velocityKnob = 0.66f;        ///< 0..1: what strike speed and key depth control (see velocityKnobWeights()); 0.66 = speed sets the volume only.
   float attack = 0.005f;             ///< Seconds.
   float decay = 0.3f;                ///< Seconds.
   float sustain = 0.8f;              ///< 0..1.

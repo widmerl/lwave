@@ -9,9 +9,9 @@ namespace lw {
 VelocityKnobWeights velocityKnobWeights(float k) {
   k = clampf(k, 0.0f, 1.0f);
   VelocityKnobWeights w;
-  w.speedToAttack = clampf(k * 3.0f, 0.0f, 1.0f);           // 0 → 33 %: rises to full
-  w.speedToLevel = clampf(2.0f - k * 3.0f, 0.0f, 1.0f);     // 33 → 66 %: falls to none
-  w.depthIsLevel = clampf(k * 3.0f - 2.0f, 0.0f, 1.0f);     // 66 → 100 %: rises to full
+  w.depthIsLevel = clampf((kVelSwellEnd - k) / kVelSwellEnd, 0.0f, 1.0f);                 // 0 → 30 %: fades out
+  w.speedToLevel = clampf((k - kVelOffEnd) / (kVelLevelEnd - kVelOffEnd), 0.0f, 1.0f);    // 36 → 66 %: fades in
+  w.speedToAttack = clampf((k - kVelLevelEnd) / (1.0f - kVelLevelEnd), 0.0f, 1.0f);       // 66 → 100 %: fades in
   return w;
 }
 
@@ -122,8 +122,8 @@ void Voice::kill() {
 }
 
 void Voice::prepareBlock(const EngineParams& p, float sampleRate) {
-  // Velocity knob: strike speed scales the attack time (span^±1 from 33 %);
-  // towards 100 % the envelope attack fades out and key depth takes over, with
+  // Velocity knob: strike speed scales the attack time (span^±1, fading in from
+  // 66 %); towards 0 % the envelope attack fades out and key depth takes over, with
   // the Attack knob limiting how fast the depth-driven level may rise (render()).
   const VelocityKnobWeights w = velocityKnobWeights(p.velocityKnob);
   float attack = p.attack * powf(p.velAttackSpan, w.speedToAttack * (1.0f - 2.0f * velocity_));
@@ -169,7 +169,7 @@ void Voice::render(const EngineParams& p, const float* noise, float* out, int n,
     if (!released_ && !fading_) depth_ = p.keyDepth[key_];
     if (p.depthMode == 2) env_.setSustain(p.sustain * depth_);
     else env_.setSustain(p.sustain);
-    // Depth-driven mode (Velocity knob towards 100 %): the level follows the key
+    // Depth-driven mode (Velocity knob below 30 %): the level follows the key
     // down at once, but rises no faster than 0 to full in the Attack knob's time.
     // After release it no longer rises.
     bool caughtUp = true;

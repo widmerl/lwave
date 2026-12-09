@@ -34,7 +34,7 @@ struct KeyEvent {
 constexpr float kNoteOffGap = 0.05f;
 
 /// Key travel where notes start, for the Velocity knob's depth weight
-/// (velocityKnobWeights().depthIsLevel: 0 up to 66 %, 1 at 100 %): moves from
+/// (velocityKnobWeights().depthIsLevel: 1 at 0 %, 0 from 30 %): moves from
 /// key_note_on to swell_note_on as the weight rises.
 float noteOnPoint(const Settings& s, float depthWeight);
 
