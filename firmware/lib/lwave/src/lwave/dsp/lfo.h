@@ -9,8 +9,9 @@ namespace lw {
 /// LFO waveform, in the order of the waveform switch positions 1..8.
 enum class LfoWave : uint8_t { RiseLinear, SinkLinear, StartHigh, StartLow, Square, Saw, Triangle, Sine };
 
-/// LFO destination, in the order of the destination switch positions 1..8.
-enum class LfoDest : uint8_t { Bitcrush, Delay, Detune, Pwm, FilterFreq, VolumePitch, Pitch, Volume };
+/// LFO destination, in the order of the destination switch positions 1..8
+/// (the clockwise end runs Pitch, Pitch & Volume, Volume).
+enum class LfoDest : uint8_t { Bitcrush, Delay, Detune, Pwm, FilterFreq, Pitch, VolumePitch, Volume };
 
 /// True for the four shapes that run once per note instead of repeating.
 inline bool isOneShot(LfoWave w) { return static_cast<uint8_t>(w) < 4; }

@@ -21,8 +21,8 @@ const AnalogSource kPotSources[kNumPots] = {
     {U104, 15},  // FilterEnv      RR35
     {U105, 4},   // FilterTrack    RR36
     {U105, 5},   // FilterRes      RR34
-    {U104, 4},   // Overdrive      RR19
-    {U104, 7},   // Tune           RR29
+    {U104, 7},   // Overdrive      RR29 (panel position 23; swapped with Tune 2026-12)
+    {U104, 4},   // Tune           RR19 (panel position 22)
     {U104, 10},  // Crush          RR40
     {U105, 6},   // Pwm            RR39
     {U105, 7},   // Detune         RR37

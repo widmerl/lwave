@@ -19,7 +19,7 @@ pots[4] = 0.0; pots[5] = 0.47; pots[6] = 1.0; pots[7] = 0.4;  // ADSR: 10 ms, 0.
 pots[13] = 0.8; pots[16] = 0.5; pots[18] = 0.5; pots[20] = 0.5;  // filter freq, res, tune, pwm
 pots[22] = 0.9; pots[25] = 0.8;                                // volume, saw
 pots.forEach((v, i) => core.handle({ t: 'pot', i, v }));
-[6, 7, 3, 5].forEach((p, i) => core.handle({ t: 'sw', i, p }));  // pitch, sine, octave 4, LP12
+[5, 7, 3, 5].forEach((p, i) => core.handle({ t: 'sw', i, p }));  // pitch, sine, octave 4, LP12
 
 const peakOf = (seconds) => {
   let peak = 0;
@@ -69,7 +69,7 @@ check(mon.length >= 5, `MON lines streamed (${mon.length} in 0.2 s)`);
 const f = Object.fromEntries(mon[mon.length - 1].trim().split(' ').slice(1).map((t) => t.split('=')));
 check(f.n[d5] === '1' && f.k.substr(2 * d5, 2) === 'ff', 'MON shows D5 down and on');
 check(parseInt(f.p.substr(3 * 22, 3), 16) > 3600, 'MON shows master volume near the top');
-check(f.s === '7846', `MON switch positions (${f.s})`);
+check(f.s === '6846', `MON switch positions (${f.s})`);
 check(out.includes('EV on  D5'), 'event log reports the note');
 
 // Labels use the firmware curves.

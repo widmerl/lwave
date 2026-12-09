@@ -160,6 +160,8 @@ void mapControls(const PanelState& panel, const Settings& s, float maxDelayS, En
   o.detuneUpperC = s.detuneUpperC;
   o.detuneUpperGain = dbToGain(s.detuneUpperDb);
   o.oscRandomPhase = s.oscRandomPhase >= 0.5f;
+  o.pwmTri = s.pwmTri >= 0.5f;
+  o.pwmSine = s.pwmSine >= 0.5f;
 }
 
 }  // namespace lw

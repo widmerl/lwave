@@ -44,6 +44,8 @@ struct Settings {
   float detuneHighC = 37.5f;   ///< With 3 copies: high copy above the centre at full detune knob (cents). 37.5 / 23.17 = golden ratio, so the three beat rates never line up.
   float detuneUpperC = 75.0f;  ///< With 2 copies: upper copy above the main one at full detune knob (cents).
   float detuneUpperDb = -6.0f; ///< With 2 copies: level of the upper copy relative to the main one.
+  float pwmTri = 1.0f;         ///< 1 = the Pulse Width knob also skews the triangle (50 % = symmetric, the ends = saw); 0 = always symmetric.
+  float pwmSine = 1.0f;        ///< 1 = the Pulse Width knob also bends the sine (phase distortion; 50 % = pure sine, the ends saw-like); 0 = always pure.
   float oscRandomPhase = 0.0f; ///< 1 = oscillators start at random phases on every note (like free-running analog); 0 = all start together.
   float hpVolume = 0.6f;       ///< SGTL5000 headphone volume (0..1), fixed; the master slider works digitally.
   // Power

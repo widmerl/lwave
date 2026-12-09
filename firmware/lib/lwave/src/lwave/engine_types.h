@@ -66,6 +66,8 @@ struct EngineParams {
   float detuneUpperC = 75.0f;        ///< See Settings::detuneUpperC.
   float detuneUpperGain = 0.5012f;   ///< Linear gain from Settings::detuneUpperDb.
   bool oscRandomPhase = false;       ///< See Settings::oscRandomPhase.
+  bool pwmTri = true;                ///< See Settings::pwmTri.
+  bool pwmSine = true;               ///< See Settings::pwmSine.
   // Live key depth (0..1 of full travel), indexed like kKeys.
   float keyDepth[kNumKeys] = {};
 };

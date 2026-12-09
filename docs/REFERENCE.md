@@ -94,7 +94,7 @@ One pass of `loop()`:
 
 **Per voice** (`Voice::render`), every sample:
 
-1. Oscillators: saw and pulse with PolyBLEP anti-aliasing, triangle, table sine, then sub sines at −1 and −2 octaves. The four main waves are played in detuned copies, set by `detune_copies`:
+1. Oscillators: saw and pulse with PolyBLEP anti-aliasing, triangle with PolyBLAMP anti-aliasing, table sine, then sub sines at −1 and −2 octaves. The four main waves are played in detuned copies, set by `detune_copies`:
 
    | `detune_copies` | Copies | Detune knob at 100 % (scaled by the knob curve: 1/3 of this at 70 %) |
    | --- | --- | --- |
@@ -103,6 +103,12 @@ One pass of `loop()`:
    | 1 | main only | chorus amount (see the shared chain) |
 
    The copy amplitudes add up to 1, so all modes have the same level with the detune knob at 0. Detuned, the copies partly cancel on average, so mode 1 without chorus is about 3 dB louder than modes 2 and 3. The four waves share one phase per copy (they always run at the same pitch); a voice keeps five phases in all. With `osc_random_phase` 1 every note starts its oscillators at random phases, like free-running analog oscillators; with 0 (default) they all start together, so every note sounds the same. Oscillators whose slider is down are skipped. Copies above 0.45 × sample rate are muted to avoid aliasing.
+
+   **Pulse Width knob** (and LFO → PWM): it sets the square's pulse width, and also shapes the triangle and the sine (subs excluded). At 50 % all three are symmetric, as before.
+   - Triangle (`pwm_tri` 1, default): falls over the first *w* of the cycle and rises over the rest (*w* = knob). Towards 0 % it becomes a rising saw with a steep fall, towards 100 % a falling saw. Level and DC stay the same at any setting.
+   - Sine (`pwm_sine` 1, default): phase distortion, as in Casio's CZ synths. The fall from peak to trough takes *w* of the cycle, the rise the rest; the bends sit at the peak and trough, where the sine is flat, so it stays smooth. Towards the ends it turns saw-like.
+   - The steep side never gets shorter than 2 samples (`OscSkew::kSkewMinCycles`), so very high notes reach less skew. Aliasing stays below the band-limited saw's at every setting; the symmetric triangle is now band-limited too.
+   - `set pwm_tri 0` / `set pwm_sine 0` keeps that wave symmetric whatever the knob says.
 2. Mix with the 7 level sliders, including the shared pink noise.
 3. Filter (`VoiceFilter`), type from the filter switch: Comb (tuned feedback delay), Formant (3 band-passes at spoken-vowel formants, Peterson & Barney; the frequency knob sweeps A-E-I-O-U; key tracking does not move the vowels), Notch / BP / HP / LP12 (state-variable filter), LP24 (zero-delay-feedback ladder), Off.
 4. Amplifier: ADSR × velocity gain × key depth × LFO volume modulation.
@@ -140,17 +146,17 @@ Limits for the open-ended Rise and Sink ramps: pitch ±48 semitones, volume gain
 
 **Switches act on new notes.** The filter type, LFO waveform and LFO destination are captured when a note starts, like the octave. Turning a switch changes the next note, not the ones already sounding. The global LFO (Bitcrush, Delay) takes its settings from the most recent note-on.
 
-LFO depth at strength 100 %:
+LFO depth at strength 100 % (rows in switch order, counter-clockwise first):
 
 | Destination | Effect |
 | --- | --- |
 | Bitcrush | crush amount ±0.5 |
 | Delay | delay time ±5 % (tape wobble) |
 | Detune | copy offsets × (1 ± 1), up to 4 × the full-knob spread; no effect with `detune_copies` 1 |
-| PWM | pulse width ±45 % |
+| PWM | pulse width ±45 % (also the triangle skew and sine bend, if `pwm_tri` / `pwm_sine` are on) |
 | Filter freq | cutoff ±4 octaves |
-| Volume & Pitch | both of the rows below; high volume coincides with low pitch |
 | Pitch | ±12 semitones × strength² (fine vibrato is easy to dial) |
+| Pitch & Volume | both the Pitch and the Volume row; high volume coincides with low pitch |
 | Volume | gain 1 + strength × LFO, floored at 0 |
 
 **Voice allocation**: one voice per key. Below the polyphony limit a free voice is used; at the limit the oldest release tail is stolen, then the oldest held note, with a 3 ms fade-out first. A second key playing a pitch that is already sounding starts in phase with it, so the two simply add. If the limit drops below the number of sounding notes (setting lowered, or the CPU guard below), the oldest release tails fade out over 3 ms first, then the oldest held notes.
@@ -182,14 +188,14 @@ LFO depth at strength 100 %:
 
 A key that turns back before 30 % plays nothing. With the Velocity knob above 66 % (`keySettingsFor()`) the note-on point moves from `key_note_on` towards `swell_note_on`, reaching it at 100 %; velocity timing starts no later than the note-on point, the note-off point stays at least 5 % below it (`kNoteOffGap`; 5 % at 100 %), and the velocity times shrink with the shorter timing distance so strike speeds still compare. The octave is read at note-on, so held notes keep their pitch when the octave switch moves.
 
-**Pots** (`PotFilter`): calibrated position, one-pole smoothing (`pot_smooth_ms`), dead band (`pot_deadband`), and exact 0 and 1 at the ends. On the first PCB the 22 dials read high when turned fully counter-clockwise, so their position is inverted (`kPotReversed` in hw_map.cpp); the 8 sliders are not. Curves are applied by `mapControls()` and pass through the three values printed on the panel:
+**Pots** (`PotFilter`): calibrated position, one-pole smoothing (`pot_smooth_ms`), dead band (`pot_deadband`), and exact 0 and 1 at the ends. On the first PCB the 22 dials read high when turned fully counter-clockwise, so their position is inverted (`kPotReversed` in hw_map.cpp); the 8 sliders are not. Overdrive and Master tune have swapped places on the panel (December 2026; only the labels changed): Master tune is now panel position 22 (RR19, U104 channel 4) and Overdrive position 23 (RR29, U104 channel 7), set in `kPotSources`. Pot calibration is stored per control, so recalibrate once after this change. Curves are applied by `mapControls()` and pass through the three values printed on the panel:
 
 | Curve | Controls |
 | --- | --- |
 | Two log segments (`curveLog3`) | Reverb time (0.05–1–20 s); resonance (Q 0.05–1–20); filter frequency (20–640–20 000 Hz) |
 | Fully logarithmic (`timeKnobCurve`, `curveLogFull`) | Attack, decay, release, LFO period, LFO delay and delay time: 10 ms at CCW, 0.32 s at centre, 10 s at CW (`kTimeKnobMinS`, `kTimeKnobMaxS`). Panel ticks 0.01, 0.02, 0.05, 0.1, 0.2, 0.5, 1, 2, 5, 10 s sit at 0, 10, 23, 33, 43, 57, 67, 77, 90, 100 % of the travel |
 | Log to 0 (`LogTo0`) | Detune amount 0 … 1 (1/3 at 70 %), scaling the copy offsets: 2 copies +25 c at 70 %, +75 c at 100 %; 3 copies −7.7 / +12.5 c at 70 %, −23.17 / +37.5 c at 100 % |
-| Linear | Sustain, velocity, LFO strength, mixes, delay feedback (0–90 %), filter envelope and tracking, overdrive, tune (±50 c), crush, PWM |
+| Linear | Sustain, velocity, LFO strength, mixes, delay feedback (0–90 %), filter envelope and tracking, overdrive, tune (±50 c), crush, pulse width (also triangle skew and sine bend) |
 | Linear dB to 0 (`curveDbTo0`) | Master volume and the 7 level sliders: −24 dB … +12 dB (−6 dB at centre), fading to silence over the bottom 5 % |
 
 Without PSRAM the delay buffer holds 2.5 s, and the delay-time knob ends there (10 ms … 2.5 s, still fully logarithmic).
@@ -352,7 +358,6 @@ Event-log lines (`EV on …`, `EV switch …`, `EV line_out …`) arrive between
 - **Scan rate and ADC settling** (`kSettleNs` = 1.5 µs) are untested on hardware; check `scan=` in the stats view (target ≥ 2 kHz).
 - **Key thresholds and velocity times** are first guesses; tune them live with `set`.
 - **Key response vs physical travel**: after calibration the keys on the first build feel close to linear. If a later build feels like the keys only start near the bottom, lower `key_vel_start` / `key_note_on` or add a linearising curve.
-- **Triangle** is not band-limited. Its aliasing is low, but it may be audible on very high notes.
 - **Overdrive** runs without oversampling; heavy drive on high notes can alias.
 - **Compile check**: PlatformIO couldn't run in the build environment, so the Teensy build was checked with PJRC's current core sources and GCC 13 instead of PlatformIO's toolchain. Your first PlatformIO build is the real confirmation.
 
@@ -394,6 +399,8 @@ Generated from the `///` comments in the headers. Every class, function and fiel
 | `detune_low_c` | 23.17 | 0.0 … 300.0 | 3 copies: low copy at full knob (cents below) |
 | `detune_high_c` | 37.5 | 0.0 … 300.0 | 3 copies: high copy at full knob (cents above) |
 | `detune_upper_c` | 75.0 | 0.0 … 300.0 | 2 copies: upper copy at full knob (cents above) |
+| `pwm_tri` | 1.0 | 0.0 … 1.0 | 1 = Pulse Width knob also skews the triangle |
+| `pwm_sine` | 1.0 | 0.0 … 1.0 | 1 = Pulse Width knob also bends the sine |
 | `osc_random_phase` | 0.0 | 0.0 … 1.0 | 1 = random oscillator start phase per note |
 | `hp_volume` | 0.6 | 0.0 … 1.0 | codec headphone volume (0-1) |
 | `auto_off_min` | 60.0 | 0.0 … 1440.0 | switch off after this many minutes unused (0 = never) |
@@ -612,6 +619,8 @@ What the control side sends to the sound engine: a parameter snapshot (engine un
     - `float detuneUpperC = 75.0f` — See Settings::detuneUpperC.
     - `float detuneUpperGain = 0.5012f` — Linear gain from Settings::detuneUpperDb.
     - `bool oscRandomPhase = false` — See Settings::oscRandomPhase.
+    - `bool pwmTri = true` — See Settings::pwmTri.
+    - `bool pwmSine = true` — See Settings::pwmSine.
 - **struct `NoteEvent`** — A note or cue event, sent through an SpscQueue.
 - **enum class `Type`** — Event kind.
     - `Type type = Type::On` — Kind.
@@ -790,6 +799,8 @@ Tunable settings. These are the values you are expected to experiment with on th
     - `float detuneHighC = 37.5f` — With 3 copies: high copy above the centre at full detune knob (cents). 37.5 / 23.17 = golden ratio, so the three beat rates never line up.
     - `float detuneUpperC = 75.0f` — With 2 copies: upper copy above the main one at full detune knob (cents).
     - `float detuneUpperDb = -6.0f` — With 2 copies: level of the upper copy relative to the main one.
+    - `float pwmTri = 1.0f` — 1 = the Pulse Width knob also skews the triangle (50 % = symmetric, the ends = saw); 0 = always symmetric.
+    - `float pwmSine = 1.0f` — 1 = the Pulse Width knob also bends the sine (phase distortion; 50 % = pure sine, the ends saw-like); 0 = always pure.
     - `float oscRandomPhase = 0.0f` — 1 = oscillators start at random phases on every note (like free-running analog); 0 = all start together.
     - `float hpVolume = 0.6f` — SGTL5000 headphone volume (0..1), fixed; the master slider works digitally.
     - `float autoOffMin = 60.0f` — Switch off after this many minutes without use (keys, pots, switches, console); 0 = never.
@@ -988,7 +999,7 @@ The per-voice filter and its building blocks.
 LFO with four one-shot shapes and four repeating shapes.
 
 - **enum class `LfoWave`** — LFO waveform, in the order of the waveform switch positions 1..8.
-- **enum class `LfoDest`** — LFO destination, in the order of the destination switch positions 1..8.
+- **enum class `LfoDest`** — LFO destination, in the order of the destination switch positions 1..8 (the clockwise end runs Pitch, Pitch & Volume, Volume).
 - `inline bool isOneShot(LfoWave w)` — True for the four shapes that run once per note instead of repeating.
 - **class `Lfo`** — LFO, output -1..1. * Repeating shapes (Square, Saw, Triangle, Sine): frequency = 1 / period; the depth fades in linearly over the delay time. * Rise / Sink linear: hold 0 during the delay, then move linearly by 1 per period (reaching ±1, the set strength, after one period) and keep going for as long as the note is held; each destination clamps at its own end of travel. Capped at ±64 periods. * Start high / Start low: begin at +1 / -1 and decay exponentially to 0 (to 1 % after one period), e.g. pitch starting out of tune and settling. They hold their start value during the delay.
     - `static constexpr float kRampCap = 64.0f` — Largest value Rise / Sink linear reach (in periods).
@@ -998,13 +1009,17 @@ LFO with four one-shot shapes and four repeating shapes.
 
 #### `oscillators.h`
 
-Oscillator waveforms. All take a phase t in 0..1 and the phase increment dt (frequency / sample rate). Saw and pulse use PolyBLEP to suppress aliasing.
+Oscillator waveforms. All take a phase t in 0..1 and the phase increment dt (frequency / sample rate). Saw and pulse use PolyBLEP, the triangle PolyBLAMP to suppress aliasing.
 
 - `inline float polyBlep(float t, float dt)` — PolyBLEP correction for a unit step at phase 0.
 - `inline float oscSaw(float t, float dt)` — Band-limited rising saw, -1..1.
 - `inline float oscPulse(float t, float dt, float w)` — Band-limited pulse with positive width w (0..1), DC removed so its level stays centred. At w = 0 or 1 the wave disappears (silence).
-- `inline float oscTri(float t)` — Triangle, -1..1 (naive; its harmonics fall fast enough that aliasing is low).
+- `inline float polyBlamp(float t, float dt)` — PolyBLAMP correction for a corner (a jump in slope) at phase 0: a small bump, to be scaled by the slope change per sample.
+- **struct `OscSkew`** — Shape of the skewed triangle and bent sine for one control block: skew w (0..1, 0.5 = symmetric) kept at least kSkewMinCycles samples away from the ends, so the steep side never gets shorter than that.
+    - `void set(float skew, float dt)` — skew 0..1; dt = the largest phase step in use (the highest copy).
+- `inline float oscTri(float t, float dt, const OscSkew& k)` — Band-limited triangle, -1..1, falling over the first w of the cycle and rising over the rest (w = 0.5: symmetric; towards 0 or 1 it becomes a saw). The two corners are smoothed with PolyBLAMP.
 - `inline float oscSine(float t)` — Sine, -1..1.
+- `inline float oscSineBent(float t, const OscSkew& k)` — Sine with a bent phase (phase distortion): the fall from the peak to the trough takes w of the cycle, the rise the rest. w = 0.5 is a pure sine; towards 0 it turns saw-like (slow rise, fast fall). The bends sit at the peak and trough, where the sine is flat, so it stays smooth.
 
 ### Teensy layer (src)
 

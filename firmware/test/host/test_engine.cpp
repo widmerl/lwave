@@ -2,6 +2,7 @@
 #include <math.h>
 #include <vector>
 #include "lwave/curves.h"
+#include "lwave/dsp/oscillators.h"
 #include "lwave/engine.h"
 #include "test.h"
 
@@ -147,6 +148,58 @@ TEST(engine_same_pitch_on_two_keys_adds_in_phase) {
   r.run(0.05f);
   float two = r.run(0.2f);
   CHECK(two > 1.8f * one && two < 2.2f * one);
+}
+
+TEST(osc_triangle_skew_shape) {
+  const float dt = 0.001f;
+  OscSkew k;
+  k.set(0.5f, dt);  // symmetric: the old triangle away from the corners
+  for (float t : {0.1f, 0.3f, 0.6f, 0.9f}) CHECK_NEAR(oscTri(t, dt, k), 4.0f * fabsf(t - 0.5f) - 1.0f, 1e-5);
+  k.set(0.2f, dt);  // falls over the first 20 %, rises over the rest
+  CHECK_NEAR(oscTri(0.1f, dt, k), 0.0, 1e-5);
+  CHECK_NEAR(oscTri(0.6f, dt, k), 0.0, 1e-5);
+  CHECK(oscTri(0.2f, dt, k) < -0.99f);
+  double mean = 0;
+  for (int i = 0; i < 1000; ++i) mean += oscTri((i + 0.5f) / 1000.0f, dt, k);
+  CHECK_NEAR(mean / 1000.0, 0.0, 1e-3);  // no DC at any skew
+  k.set(0.0f, 0.01f);  // the steep side keeps at least 2 samples
+  CHECK_NEAR(k.w, 0.02, 1e-6);
+}
+
+TEST(osc_sine_bend_shape) {
+  OscSkew k;
+  k.set(0.5f, 0.001f);
+  for (float t : {0.05f, 0.3f, 0.55f, 0.8f}) CHECK_NEAR(oscSineBent(t, k), oscSine(t), 1e-4);
+  k.set(0.2f, 0.001f);  // peak stays at 0.25, trough moves to 0.45, rise takes the rest
+  CHECK_NEAR(oscSineBent(0.25f, k), 1.0, 1e-3);
+  CHECK_NEAR(oscSineBent(0.35f, k), 0.0, 1e-3);
+  CHECK_NEAR(oscSineBent(0.45f, k), -1.0, 1e-3);
+  CHECK_NEAR(oscSineBent(0.85f, k), 0.0, 1e-3);
+}
+
+TEST(engine_pulse_width_shapes_triangle_and_sine_unless_switched_off) {
+  for (int wave = 0; wave < 2; ++wave) {
+    auto render = [&](float pwm, bool follow) {
+      Rig r;
+      basePatch(r.p());
+      (wave ? r.p().levelSine : r.p().levelTri) = 1.0f;
+      r.p().pwm = pwm;
+      r.p().pwmTri = r.p().pwmSine = follow;
+      r.publish();
+      r.on(0, 57.0f);
+      std::vector<float> x;
+      r.run(0.1f, nullptr, &x);
+      return x;
+    };
+    const std::vector<float> centre = render(0.5f, true), off = render(0.1f, false), on = render(0.1f, true);
+    float diffOff = 0, diffOn = 0;
+    for (size_t i = 0; i < centre.size(); ++i) {
+      diffOff = fmaxf(diffOff, fabsf(off[i] - centre[i]));
+      diffOn = fmaxf(diffOn, fabsf(on[i] - centre[i]));
+    }
+    CHECK(diffOff < 1e-6f);  // setting off: the knob leaves the wave alone
+    CHECK(diffOn > 0.05f);   // setting on: 10 % changes the shape
+  }
 }
 
 TEST(engine_pwm_extremes_are_silent) {

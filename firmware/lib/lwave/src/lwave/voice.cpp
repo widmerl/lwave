@@ -155,7 +155,7 @@ void Voice::render(const EngineParams& p, const float* noise, float* out, int n,
     switch (lfoDest_) {
       case LfoDest::Pitch: pitchSemis += pitchMod; break;
       case LfoDest::Volume: volModTarget = volMod; break;
-      case LfoDest::VolumePitch:  // high volume coincides with low pitch
+      case LfoDest::VolumePitch:  // "Pitch & Volume": high volume coincides with low pitch
         volModTarget = volMod;
         pitchSemis -= pitchMod;
         break;
@@ -230,6 +230,13 @@ void Voice::render(const EngineParams& p, const float* noise, float* out, int n,
     const float gSin = anyCopy ? p.levelSine : 0.0f;
     const float gSub1 = dtSub1 < nyquistGuard ? p.levelSub1 : 0.0f;
     const float gSub2 = dtSub2 < nyquistGuard ? p.levelSub2 : 0.0f;
+    // The Pulse Width knob (and LFO -> PWM) also skews the triangle and bends
+    // the sine (settings pwm_tri, pwm_sine); 50 % leaves them untouched.
+    const float dtMax = dtH > dtC ? dtH : dtC;
+    OscSkew triShape, sineShape;
+    if (gTri > 0.0f) triShape.set(p.pwmTri ? pwm : 0.5f, dtMax);
+    if (gSin > 0.0f && p.pwmSine) sineShape.set(pwm, dtMax);
+    const bool bentSine = sineShape.w != 0.5f;
     const float gPink = p.levelPink;
 
     const float volStep = (volModTarget - volModNow_) / (float)kSubBlock;
@@ -254,15 +261,22 @@ void Voice::render(const EngineParams& p, const float* noise, float* out, int n,
         x += gSq * o;
       }
       if (gTri > 0.0f) {
-        float o = aC * oscTri(pC);
-        if (useL) o += aL * oscTri(pL);
-        if (useH) o += aH * oscTri(pH);
+        float o = aC * oscTri(pC, dtC, triShape);
+        if (useL) o += aL * oscTri(pL, dtL, triShape);
+        if (useH) o += aH * oscTri(pH, dtH, triShape);
         x += gTri * o;
       }
       if (gSin > 0.0f) {
-        float o = aC * oscSine(pC);
-        if (useL) o += aL * oscSine(pL);
-        if (useH) o += aH * oscSine(pH);
+        float o;
+        if (bentSine) {
+          o = aC * oscSineBent(pC, sineShape);
+          if (useL) o += aL * oscSineBent(pL, sineShape);
+          if (useH) o += aH * oscSineBent(pH, sineShape);
+        } else {
+          o = aC * oscSine(pC);
+          if (useL) o += aL * oscSine(pL);
+          if (useH) o += aH * oscSine(pH);
+        }
         x += gSin * o;
       }
       if (gSub1 > 0.0f) x += gSub1 * oscSine(pS1);

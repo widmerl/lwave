@@ -47,12 +47,18 @@ TEST(mapper_switches_and_ranges) {
   for (float& p : panel.pot) p = 0.5f;
   panel.sw[static_cast<int>(Switch::FilterType)] = 6;  // position 7 = LP24
   panel.sw[static_cast<int>(Switch::LfoWave)] = 0;     // Rise linear
-  panel.sw[static_cast<int>(Switch::LfoDest)] = 5;     // Volume & Pitch
+  panel.sw[static_cast<int>(Switch::LfoDest)] = 6;     // position 7 = Pitch & Volume
   EngineParams p;
   mapControls(panel, Settings(), 20.0f, p);
   CHECK(p.filterType == FilterType::LP24);
   CHECK(p.lfoWave == LfoWave::RiseLinear);
   CHECK(p.lfoDest == LfoDest::VolumePitch);
+  panel.sw[static_cast<int>(Switch::LfoDest)] = 5;     // position 6 = Pitch
+  mapControls(panel, Settings(), 20.0f, p);
+  CHECK(p.lfoDest == LfoDest::Pitch);
+  panel.sw[static_cast<int>(Switch::LfoDest)] = 7;     // position 8 = Volume
+  mapControls(panel, Settings(), 20.0f, p);
+  CHECK(p.lfoDest == LfoDest::Volume);
   CHECK_NEAR(p.tuneCents, 0.0, 1e-4);
   CHECK_NEAR(p.delayFeedback, 0.45, 1e-5);
   CHECK_NEAR(p.lfoDelay, 0.3162, 1e-3);
@@ -86,6 +92,11 @@ TEST(hw_map_tables_consistent) {
   CHECK(total == kNumMuxes * 16);  // all 80 channels are wired
   CHECK(kKeys[keyIndexByName("D5")].note == 60);
   CHECK(kKeys[keyIndexByName("F4")].note == 50);
+  // Overdrive and Master tune swapped places on the panel (hardware unchanged).
+  const AnalogSource od = kPotSources[static_cast<int>(Pot::Overdrive)];
+  const AnalogSource tu = kPotSources[static_cast<int>(Pot::Tune)];
+  CHECK(od.mux == U104 && od.channel == 7);
+  CHECK(tu.mux == U104 && tu.channel == 4);
 }
 
 TEST(settings_set_and_clamp) {

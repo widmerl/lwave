@@ -210,10 +210,10 @@ const POTS = [
   { name: 'Filter envelope', ref: 'RR35', num: 19, x: 351, y: 356, sec: 'flt', unit: '%', src: 'U104 · ch 15 · pin 22', def: 0.3 },
   { name: 'Key tracking', ref: 'RR36', num: 20, x: 466, y: 356, sec: 'flt', unit: '%', src: 'U105 · ch 4 · pin 41', def: 0.5 },
   { name: 'Filter resonance', ref: 'RR34', num: 21, x: 581, y: 356, sec: 'flt', unit: 'Q', src: 'U105 · ch 5 · pin 41', def: 0.55 },
-  { name: 'Overdrive', ref: 'RR19', num: 22, x: 121, y: 485, sec: 'mst', unit: '%', src: 'U104 · ch 4 · pin 22', def: 0 },
-  { name: 'Master tune', ref: 'RR29', num: 23, x: 236, y: 485, sec: 'mst', unit: 'c', src: 'U104 · ch 7 · pin 22', def: 0.5 },
+  { name: 'Overdrive', ref: 'RR29', num: 23, x: 236, y: 485, sec: 'mst', unit: '%', src: 'U104 · ch 7 · pin 22', def: 0 },
+  { name: 'Master tune', ref: 'RR19', num: 22, x: 121, y: 485, sec: 'mst', unit: 'c', src: 'U104 · ch 4 · pin 22', def: 0.5 },
   { name: 'Bitcrusher', ref: 'RR40', num: 24, x: 351, y: 485, sec: 'mst', unit: '%', src: 'U104 · ch 10 · pin 22', def: 0 },
-  { name: 'Square PWM', ref: 'RR39', num: 25, x: 466, y: 485, sec: 'osc', unit: '%', src: 'U105 · ch 6 · pin 41', def: 0.5 },
+  { name: 'Pulse width', ref: 'RR39', num: 25, x: 466, y: 485, sec: 'osc', unit: '%', src: 'U105 · ch 6 · pin 41', def: 0.5 },
   { name: 'Detune', ref: 'RR37', num: 26, x: 581, y: 485, sec: 'osc', unit: 'c', src: 'U105 · ch 7 · pin 41', def: 0.6 },
   { name: 'Volume', ref: 'LR12', num: 27, x: 121, slider: true, sec: 'mst', unit: 'dB', src: 'U104 · ch 5 · pin 22', def: 0.82 },
   { name: 'Pink', ref: 'LR13', num: 28, x: 186, slider: true, sec: 'osc', unit: 'dB', src: 'U104 · ch 6 · pin 22', def: 0 },
@@ -226,8 +226,8 @@ const POTS = [
 ];
 // Index order = firmware Switch enum.
 const SWITCHES = [
-  { name: 'LFO destination', ref: 'SW4', num: 1, x: 582, y: 98, sec: 'lfo', src: 'pin 25 (A11), direct', def: 6,
-    opts: ['Bitcrush', 'Delay', 'Detune', 'PWM', 'Filter freq', 'Vol & pitch', 'Pitch', 'Volume'] },
+  { name: 'LFO destination', ref: 'SW4', num: 1, x: 582, y: 98, sec: 'lfo', src: 'pin 25 (A11), direct', def: 5,
+    opts: ['Bitcrush', 'Delay', 'Detune', 'PWM', 'Filter freq', 'Pitch', 'Pitch & vol', 'Volume'] },
   { name: 'LFO waveform', ref: 'SW3', num: 2, x: 697, y: 98, sec: 'lfo', src: 'U105 · ch 0 · pin 41', def: 7,
     opts: ['Rise linear', 'Sink linear', 'Start high', 'Start low', 'Square', 'Saw', 'Triangle', 'Sine'] },
   { name: 'Octave', ref: 'SW2', num: 16, x: 697, y: 227, sec: 'mst', src: 'pin 26 (A12), direct', def: 3,

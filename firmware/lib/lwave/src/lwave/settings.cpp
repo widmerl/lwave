@@ -33,6 +33,8 @@ const SettingInfo kSettingInfos[] = {
     {"detune_low_c", &Settings::detuneLowC, 0.0f, 300.0f, "3 copies: low copy at full knob (cents below)"},
     {"detune_high_c", &Settings::detuneHighC, 0.0f, 300.0f, "3 copies: high copy at full knob (cents above)"},
     {"detune_upper_c", &Settings::detuneUpperC, 0.0f, 300.0f, "2 copies: upper copy at full knob (cents above)"},
+    {"pwm_tri", &Settings::pwmTri, 0.0f, 1.0f, "1 = Pulse Width knob also skews the triangle"},
+    {"pwm_sine", &Settings::pwmSine, 0.0f, 1.0f, "1 = Pulse Width knob also bends the sine"},
     {"osc_random_phase", &Settings::oscRandomPhase, 0.0f, 1.0f, "1 = random oscillator start phase per note"},
     {"hp_volume", &Settings::hpVolume, 0.0f, 1.0f, "codec headphone volume (0-1)"},
     {"auto_off_min", &Settings::autoOffMin, 0.0f, 1440.0f, "switch off after this many minutes unused (0 = never)"},
